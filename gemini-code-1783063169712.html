@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Owner Nahid AI - Cricket Recorder Pro</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        }
+        body {
+            background-color: #050510;
+            color: #fff;
+            overflow: hidden;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            user-select: none;
+        }
+        
+        /* ক্যামেরা প্রিভিউ ও মেইন স্ক্রিন */
+        .video-container {
+            position: relative;
+            width: 100%;
+            flex: 1;
+            background: #000;
+        }
+        video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        /* সাইড কন্ট্রোল বাটন */
+        .side-controls {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            z-index: 10;
+        }
+        .action-btn {
+            width: 55px;
+            height: 55px;
+            border: none;
+            border-radius: 50%;
+            font-size: 22px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+            transition: all 0.2s ease;
+        }
+        #recordBtn { background: #ff0055; color: white; }
+        #recordBtn.recording { 
+            background: #00ffcc; 
+            color: black; 
+            animation: pulse-glow 1.5s infinite; 
+        }
+
+        /* 📺 প্রফেশনাল নিওন ক্রিকেট স্কোরবোর্ড (টিভি স্টাইল) */
+        .scoreboard-wrapper {
+            position: absolute;
+            bottom: 25px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 90%;
+            max-width: 450px;
+            z-index: 10;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        
+        .scoreboard {
+            background: rgba(6, 6, 16, 0.85);
+            border-left: 5px solid #00ffcc;
+            box-shadow: 0 8px 32px rgba(0, 255, 204, 0.25);
+            backdrop-filter: blur(10px);
+            border-radius: 6px;
+            padding: 12px 18px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        
+        .main-score {
+            display: flex;
+            align-items: baseline;
+            gap: 5px;
+        }
+        .runs {
+            font-size: 36px;
+            font-weight: 900;
+            color: #00ffcc;
+            text-shadow: 0 0 12px rgba(0, 255, 204, 0.6);
+            transition: transform 0.1s ease;
+        }
+        .overs {
+            font-size: 16px;
+            color: #a0a0c5;
+            margin-left: 10px;
+            font-weight: 600;
+        }
+
+        /* বল হিস্ট্রি ডটস */
+        .ball-history {
+            display: flex;
+            gap: 5px;
+            justify-content: flex-start;
+            padding-left: 5px;
+            overflow-x: auto;
+        }
+        .ball-dot {
+            min-width: 24px;
+            height: 24px;
+            background: rgba(255, 255, 255, 0.15);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 11px;
+            font-weight: bold;
+            color: #fff;
+        }
+        .ball-dot.wicket { background: #ff0055; }
+        .ball-dot.boundary { background: #00ffcc; color: #000; }
+
+        /* 🎮 স্কোরিং প্যাড */
+        .control-pad {
+            position: absolute;
+            bottom: 125px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 10px;
+            background: rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(8px);
+            padding: 10px 15px;
+            border-radius: 40px;
+            z-index: 10;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        .pad-btn {
+            width: 44px;
+            height: 44px;
+            font-size: 15px;
+            font-weight: bold;
+            border-radius: 50%;
+            background: #141430;
+            color: #fff;
+            border: 1px solid #2d2d5e;
+            cursor: pointer;
+            transition: all 0.1s ease;
+        }
+        .pad-btn:active {
+            transform: scale(0.9);
+            background: #00ffcc;
+            color: #000;
+            box-shadow: 0 0 10px #00ffcc;
+        }
+        .pad-btn.w-btn { background: #ff0055; border: none; }
+        .pad-btn.w-btn:active { background: #ff5599; box-shadow: 0 0 10px #ff0055;}
+
+        @keyframes pulse-glow {
+            0% { transform: scale(1); box-shadow: 0 0 10px rgba(0,255,204,0.5); }
+            50% { transform: scale(1.05); box-shadow: 0 0 25px rgba(0,255,204,0.8); }
+            100% { transform: scale(1); box-shadow: 0 0 10px rgba(0,255,204,0.5); }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="video-container">
+        <!-- ক্যামেরা ভিউ -->
+        <video id="preview" autoplay muted playsinline></video>
+
+        <!-- সাইড বাটন প্যানেল -->
+        <div class="side-controls">
+            <button id="recordBtn" class="action-btn" onclick="toggleRecording()">🔴</button>
+        </div>
+
+        <!-- মেইন স্কোরবোর্ড এরিয়া -->
+        <div class="scoreboard-wrapper">
+            <!-- বল ট্র্যাকার হিস্ট্রি -->
+            <div class="ball-history" id="ballHistoryBox"></div>
+            
+            <!-- মূল ওভারলে বোর্ড -->
+            <div class="scoreboard">
+                <div class="main-score">
+                    <div class="runs" id="displayScore">0/0</div>
+                    <div class="overs" id="displayOvers">OV: 0.0</div>
+                </div>
+                <div style="text-align: right;">
+                    <span style="color: #ff0055; font-weight: 900; font-size: 14px; letter-spacing: 1px; display: block;">LIVE</span>
+                    <span style="font-size: 10px; color: #a0a0c5; letter-spacing: 0.5px;">NAHID AI</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- কুইক কন্ট্রোল প্যাড -->
+        <div class="control-pad">
+            <button class="pad-btn" onclick="registerEvent(0)">0</button>
+            <button class="pad-btn" onclick="registerEvent(1)">1</button>
+            <button class="pad-btn" onclick="registerEvent(4)">4</button>
+            <button class="pad-btn" onclick="registerEvent(6)">6</button>
+            <button class="pad-btn w-btn" onclick="registerEvent('W')">W</button>
+            <button class="pad-btn" onclick="resetAllData()" style="background: #333; font-size: 12px;">Reset</button>
+        </div>
+    </div>
+
+    <script>
+        let mediaRecorder;
+        let recordedChunks = [];
+        let currentStream = null;
+        let runs = 0;
+        let wickets = 0;
+        let balls = 0;
+        let isRecording = false;
+        let historyOfBalls = [];
+
+        // সহজ ও সরাসরি ক্যামেরা ইনিশিয়ালাইজেশন
+        async function initCamera() {
+            if (currentStream) {
+                currentStream.getTracks().forEach(track => track.stop());
+            }
+            try {
+                // কোনো অ্যাডভান্সড ফিল্টার ছাড়া সরাসরি ডিফল্ট ক্যামেরা রিকোয়েস্ট
+                currentStream = await navigator.mediaDevices.getUserMedia({
+                    video: true,
+                    audio: true
+                });
+                document.getElementById('preview').srcObject = currentStream;
+            } catch (err) {
+                console.error("Camera error: ", err);
+                alert("ক্যামেরা সোর্স খুঁজে পাওয়া যায়নি। দয়া করে লোকাল সার্ভার (যেমন: Termux বা AnDevServer অ্যাপ) ব্যবহার করে লিংকটি ওপেন করুন।");
+            }
+        }
+
+        // রেকর্ডিং অন/অফ লজিক
+        function toggleRecording() {
+            const btn = document.getElementById('recordBtn');
+            if (!isRecording) {
+                if (!currentStream) return alert("ক্যামেরা চালু নেই!");
+                recordedChunks = [];
+                
+                let options = { mimeType: 'video/webm;codecs=vp9,opus' };
+                if (!MediaRecorder.isTypeSupported(options.mimeType)) {
+                    options = { mimeType: 'video/webm' };
+                }
+
+                mediaRecorder = new MediaRecorder(currentStream, options);
+                mediaRecorder.ondataavailable = e => { if (e.data.size > 0) recordedChunks.push(e.data); };
+                mediaRecorder.onstop = saveCompiledVideo;
+
+                mediaRecorder.start(1000);
+                isRecording = true;
+                btn.classList.add('recording');
+                btn.innerText = "⏹️";
+            } else {
+                mediaRecorder.stop();
+                isRecording = false;
+                btn.classList.remove('recording');
+                btn.innerText = "🔴";
+            }
+        }
+
+        // ভিডিও ফাইল মেমরিতে সেভ করার মেকানিজম
+        function saveCompiledVideo() {
+            const blob = new Blob(recordedChunks, { type: 'video/webm' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.style.display = 'none';
+            a.href = url;
+            a.download = `Match_Record_${Date.now()}.webm`;
+            document.body.appendChild(a);
+            a.click();
+            setTimeout(() => {
+                document.body.removeChild(a);
+                window.URL.revokeObjectURL(url);
+            }, 150);
+        }
+
+        // স্কোর ট্র্যাকিং ইঞ্জিন
+        function registerEvent(type) {
+            const scoreEl = document.getElementById('displayScore');
+            scoreEl.style.transform = 'scale(1.15)';
+            setTimeout(() => scoreEl.style.transform = 'scale(1)', 100);
+
+            if (type === 'W') {
+                if (wickets < 10) wickets++;
+                historyOfBalls.push('W');
+            } else {
+                runs += type;
+                historyOfBalls.push(type);
+            }
+            balls++;
+            
+            if (historyOfBalls.length > 6) {
+                historyOfBalls.shift();
+            }
+
+            renderScoreboard();
+        }
+
+        function renderScoreboard() {
+            document.getElementById('displayScore').innerText = `${runs}/${wickets}`;
+            
+            let overPart = Math.floor(balls / 6);
+            let ballPart = balls % 6;
+            document.getElementById('displayOvers').innerText = `OV: ${overPart}.${ballPart}`;
+
+            const historyBox = document.getElementById('ballHistoryBox');
+            historyBox.innerHTML = '';
+            
+            historyOfBalls.forEach(ball => {
+                const dot = document.createElement('div');
+                dot.className = 'ball-dot';
+                if (ball === 'W') dot.classList.add('wicket');
+                else if (ball === 4 || ball === 6) dot.classList.add('boundary');
+                dot.innerText = ball;
+                historyBox.appendChild(dot);
+            });
+        }
+
+        // কারেন্ট স্কোর রিসেট
+        function resetAllData() {
+            runs = 0;
+            wickets = 0;
+            balls = 0;
+            historyOfBalls = [];
+            renderScoreboard();
+        }
+
+        // পেজ লোড হলে অটো স্টার্ট
+        window.onload = () => {
+            initCamera();
+        };
+    </script>
+</body>
+</html>
